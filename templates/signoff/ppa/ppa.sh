@@ -58,10 +58,10 @@ for TOP in $TOPS; do
   # Yosys stat layout differs by version: newer "<N> cells" / "<N> $_DFF_x",
   # older "Number of cells: <N>" / "$_DFF_x <N>". Parse both; no match = "?" (never 0).
   st="$OUT/$TOP.ppa.stat.txt"
-  cells=$( { grep -oE '[0-9]+ +cells$' "$st"; grep -oE 'Number of cells: *[0-9]+' "$st"; } 2>/dev/null | tail -1 | grep -oE '[0-9]+' || true)
+  cells=$( { grep -oE '[0-9]+ +cells$' "$st" || true; grep -oE 'Number of cells: *[0-9]+' "$st" || true; } 2>/dev/null | tail -1 | grep -oE '[0-9]+' || true)
   cells="${cells:-?}"
-  flops=$( { grep -oE '[0-9]+ +\$_(S?DFF|DLATCH)[A-Z0-9_]*' "$st" | awk '{print $1}';
-             grep -oE '\$_(S?DFF|DLATCH)[A-Z0-9_]* +[0-9]+' "$st" | awk '{print $2}'; } 2>/dev/null | awk '{s+=$1; n++} END{if (n) print s; else print "?"}')
+  flops=$( { grep -oE '[0-9]+ +\$_(S?DFF|DLATCH)[A-Z0-9_]*' "$st" | awk '{print $1}' || true;
+             grep -oE '\$_(S?DFF|DLATCH)[A-Z0-9_]* +[0-9]+' "$st" | awk '{print $2}' || true; } 2>/dev/null | awk '{s+=$1; n++} END{if (n) print s; else print "?"}')
   depth=$( (grep -oiE 'length=[0-9]+' "$OUT/$TOP.ppa.ltp.txt" || true) | tail -1 | grep -oE '[0-9]+' || echo "?")
   {
     echo "# $TOP — PPA proxy baseline (T6, OSS technology-independent)"
