@@ -82,7 +82,11 @@ criterion to T5, not the finish line. A gate passes only with a real **artifact*
   `PL_RESIZER_ALLOW_SETUP_VIOS`, `RUN_POST_GRT_RESIZER_TIMING` and
   `GRT_RESIZER_ALLOW_SETUP_VIOS` = true. Hold is frequency-independent; setup is the owner's
   budget. If routing still erodes hold, raise `GRT_RESIZER_HOLD_SLACK_MARGIN` (cxl: 0.15 ns took
-  max_ss from 0.000 to +0.077 ns). **Electrical (max-slew/cap):** pre-route repair sees
+  max_ss from 0.000 to +0.077 ns). The target must cover the **erosion** from global-route
+  estimates (nominal RC only) to detailed-route RCX at the max-RC corner, and that grows with the
+  block: ~0.1 ns on cxl (34k cells) but ~0.18 ns on dfi (70k cells), where 0.15 ns still left
+  max_ss at −0.029 ns. When repair logs "No hold violations found" but sign-off fails hold,
+  raise the target. **Electrical (max-slew/cap):** pre-route repair sees
   estimated parasitics, while sign-off sees detailed-route RCX. The template turns on post-GRT
   design repair with 40 % margins: on 4 tops the violations went 22/1, 367/7, 75/3, 500/14 →
   0/0, 11/1, 0/0, 33/1 at unchanged Fmax. Post-GRT repair at the default 10 % alone did nothing
