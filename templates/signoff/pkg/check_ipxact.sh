@@ -56,15 +56,21 @@ for TOP in $TOPS; do
   # 3) RTL-in-sync — model ports (XML) must equal RTL module ports
   xml_ports="$(grep -oE '<ipxact:port><ipxact:name>[A-Za-z0-9_]+' "$xml" | sed -E 's|.*<ipxact:name>||' | sort -u || true)"
   rtl_ports="$(awk -v top="$TOP" '
-      $0 ~ "^[ \t]*module[ \t]+"top"[ \t]*[#(]" {m=1}
+      $0 ~ "^[ \t]*module[ \t]+"top"([^A-Za-z0-9_$]|$)" {m=1}   # "#(" / "(" / import may be on the next line
       m && /^[ \t]*(input|output|inout)[ \t]/ {
-          s=$0; gsub(/\r/,"",s); sub(/\/\/.*/,"",s); sub(/,[ \t]*$/,"",s);
+          s=$0; gsub(/\r/,"",s); sub(/\/\/.*/,"",s); sub(/[ \t]+$/,"",s); sub(/,[ \t]*$/,"",s);
           n=split(s,a,/[ \t]/); name=a[n]; sub(/\[.*$/,"",name); sub(/[,\r]+$/,"",name);
           if (name ~ /^[A-Za-z_]/) print name
       }
       m && /^[ \t]*\);/ {exit}
   ' "$rtl" | sort -u)"
 
+  # An empty RTL port list means the header was not found/parsed: that is a FAIL, never a
+  # vacuous match (an XML with no ports would otherwise "match" it).
+  if [ -z "$rtl_ports" ]; then
+    echo "[PKG] $TOP: FAIL — no ports extracted from the RTL header of $TOP in $rtl (header not parsed)"
+    rc=1; continue
+  fi
   if [ "$xml_ports" = "$rtl_ports" ]; then
     nports="$(printf '%s\n' "$xml_ports" | grep -c .)"
     echo "[PKG] $TOP: PASS — well-formed + structural + RTL-in-sync ($nports ports match $rtl)"
