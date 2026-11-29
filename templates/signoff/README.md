@@ -73,6 +73,13 @@ criterion to T5, not the finish line. A gate passes only with a real **artifact*
   — an empty list falls back to the PDK default). `pnr/gls_sky130.sh` then runs the GLS TBs on
   the routed netlist with the sky130 cell models (functional, unit delay). CI:
   `pnr/silicon.yml` (Docker; `--dockerized` needs a TTY, so `run_pnr.sh` wraps it in
+  **SDC I/O budgets per domain (multi-clock blocks):** budget every port on the clock of the
+  logic that drives or samples it. With asynchronous clock groups, a port budgeted on the other
+  domain's clock has its I/O path cut and is effectively unconstrained. dfi, cxl and ucie all had
+  every port on one clock; fixed on 2026-11-29. Synchronized quasi-static inputs (2-flop
+  `cdc_sync`) get `set_false_path -from` instead of a budget. Portable helper:
+  `proc all_except {coll excl} { if {[llength [info commands remove_from_collection]]} { return
+  [remove_from_collection $coll $excl] }; return [delete_from_list $coll $excl] }`.
   `script`). **SDC portability:** OpenSTA has no `remove_from_collection` (PrimeTime does) —
   branch on `[info commands remove_from_collection]` and fall back to `delete_from_list`.
   **Hold vs placeholder clocks:** when setup is badly violated against a placeholder clock,
