@@ -20,7 +20,8 @@ Doctrine (identical in every repo):
         summary, pytest, Bazel).  Without --run only artifacts already on disk are read (they may be stale).
 Generic artifact discovery (switch any off with "auto": {"<name>": false} in metrics.json):
   design    RTL files / lines / modules under RTL_DIR; SVA assert/assume/cover + covergroups across the repo (measured)
-  formal    every *.sby: its [tasks] -> <dir>/<base>_<task>/status (or <dir>/<base>/status) -> PASS/FAIL/NOT_RUN
+  formal    every *.sby (not the _*.sby tool-adapted copies): its [tasks] -> <dir>/[_]<base>_<task>/status (or
+            <dir>/[_]<base>/status) -> PASS/FAIL/NOT_RUN
   junit     JUnit XML (cocotb results.xml, pytest --junitxml) -> tests / failures per file
   lcov      lcov *.info -> line % and branch % (Verilator --coverage, cocotb + lcov)
   resource  yosys coarse elaboration of DUT_TOP -> flop / memory bits, coarse cells (estimated)
@@ -278,7 +279,8 @@ def sby_tasks(path):
 
 
 def formal(r, cfg):
-    files = walk(["*.sby"])
+    # tool-adapted copies (`_<base>.sby`, written by a formal Makefile) are not separate jobs
+    files = [f for f in walk(["*.sby"]) if not os.path.basename(f).startswith("_")]
     if not files:
         r.add("formal", "sby_jobs", kind="not_attributable", detail="no *.sby in the repo")
         return
@@ -287,8 +289,11 @@ def formal(r, cfg):
         tasks = sby_tasks(sby)
         for t in tasks or [None]:
             name = f"{base}.{t}" if t else base
-            stf = os.path.join(d, f"{base}_{t}" if t else base, "status")
-            if os.path.exists(stf):
+            job = f"{base}_{t}" if t else base
+            cands = [os.path.join(d, x, "status") for x in (job, "_" + job)]   # plain or tool-adapted run
+            have = [c for c in cands if os.path.exists(c)]
+            stf = max(have, key=os.path.getmtime) if have else cands[0]
+            if have:
                 s = open(stf).read().split()
                 r.add("formal", name, None, None, "measured", s[0] if s else "?", relpath(stf))
             else:
