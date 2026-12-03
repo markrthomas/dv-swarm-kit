@@ -91,12 +91,16 @@ jobs:
             echo "::error::CI is not green on ${SHA:0:7}; not releasing"; exit 1
           fi
 
+      # ADOPT: pin `version` to the same OSS CAD Suite release as this repo's ci.yml, so a release
+      # is built with the toolchain CI verified. Never leave it unpinned: on 2026-12-03 the latest
+      # nightly had no usable linux-x64 package and every unpinned setup failed.
       - name: Setup OSS CAD Suite — retry transient download flakes
         uses: Wandalen/wretry.action@v3
         with:
           action: YosysHQ/setup-oss-cad-suite@v3
           with: |
             github-token: ${{ github.token }}
+            version: '2026-12-02'
           attempt_limit: 3
           attempt_delay: 15000
 
