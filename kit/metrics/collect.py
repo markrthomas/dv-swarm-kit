@@ -19,7 +19,8 @@ Doctrine (identical in every repo):
         metrics/_capture/flow-<target>.log and scanned for standard summaries (cocotb TESTS=/PASS=/FAIL=, UVM report
         summary, pytest, Bazel).  Without --run only artifacts already on disk are read (they may be stale).
 Generic artifact discovery (switch any off with "auto": {"<name>": false} in metrics.json):
-  design    RTL files / lines / modules under RTL_DIR; SVA assert/assume/cover + covergroups across the repo (measured)
+  design    RTL files / lines / modules under RTL_DIR; concurrent (SVA) + immediate assert/assume/cover and
+            covergroups across the repo (static counts, measured)
   formal    every *.sby (not the _*.sby tool-adapted copies): its [tasks] -> <dir>/[_]<base>_<task>/status (or
             <dir>/[_]<base>/status) -> PASS/FAIL/NOT_RUN
   junit     JUnit XML (cocotb results.xml, pytest --junitxml) -> tests / failures per file
@@ -253,7 +254,9 @@ def design(r, cfg, prof):
     # verification collateral: counted over every HDL file in the repo (RTL may be assertion-free by doctrine)
     hdl = walk(["*" + e for e in HDL_EXT])
     pats = {"sva_assert": r"\bassert\s+property\b", "sva_assume": r"\bassume\s+property\b",
-            "sva_cover": r"\bcover\s+property\b", "covergroups": r"^\s*covergroup\b"}
+            "sva_cover": r"\bcover\s+property\b",
+            "immediate_assert": r"\bassert\s*(?:final\s*|#0\s*)?\(", "immediate_assume": r"\bassume\s*\(",
+            "immediate_cover": r"\bcover\s*\(", "covergroups": r"^\s*covergroup\b"}
     cnt = dict.fromkeys(pats, 0)
     for p in hdl:
         txt = re.sub(r"//[^\n]*", "", open(p, errors="replace").read())
