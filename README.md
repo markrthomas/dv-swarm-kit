@@ -22,6 +22,10 @@ Canonical origin: the swarm built in `markrthomas/eth-dj-to-pcie-pipe-bridge` (O
 - **Swarm B** (random regression): `rr-manager` → `rr-runner`, `rr-triage`, `rr-debugger` (opus), `rr-test-author`.
   Repos without a random regression start at `RR_STATUS=bootstrap`; Swarm B builds the flow first (`rr-bootstrap` skill).
 - Skills: `board-report`, `mutation-check`, `rr-bootstrap`. Status board: `tools/swarm/board.py` (`make board`).
+- **DV metrics + dashboard** (`kit/metrics/`): `make metrics` / `dashboard` / `rr-metrics` / `railway-import`
+  (`metrics/metrics.mk`). One collector + one dashboard for every repo; each repo says what it measures in its own
+  `metrics/metrics.json` (+ optional `metrics/collect_local.py`). `METRICS_IMPL=repo` keeps a repo's own collector.
+  See [`kit/metrics/README.md`](kit/metrics/README.md).
 - Make targets (`swarm.mk`): `swarm`, `swarm-rr`, `swarm-dry`, `batch`, `board`, `heavy T=..`, `swarm-profile`, `swarm-kit-check`.
 - Run targets: GitHub Actions (`swarm.yml` → `swarm-run.yml`), Codespaces (`.devcontainer/`), Railway (`railway.toml`).
 

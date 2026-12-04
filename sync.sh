@@ -12,6 +12,8 @@
 #   - .gitignore             $RR_DIR/runs/ and docker/last-run-metrics.json ignored
 #   - .claude/swarm-kit.version  the kit version installed
 #   - KIT_KEEP (in .claude/swarm.env): repo-owned paths the kit never overwrites (e.g. a tuned docker/entrypoint.sh)
+#   - metrics/ (collect.py, dashboard.py, schema.sql, metrics.mk): copied unless METRICS_IMPL=repo (the repo keeps its
+#     own collector); then metrics/metrics.json seeded once (repo-owned) and `include metrics/metrics.mk` appended
 #   - Dockerfile             checked (not edited): needs stages `tools` and `full` (last), ARG WITH_CLAUDE
 #   - .gitignore must not hide kit files (fails if it does: a blanket `.claude/` rule would drop the agents)
 # It does not commit, push or touch RTL. --check: report drift only, change nothing (exit 1 on drift).
@@ -23,7 +25,11 @@ repo="${1:?usage: sync.sh [--check] <repo checkout>}"
 repo="$(cd "$repo" && pwd)"
 ver="$(git -C "$KIT" describe --tags --match 'v*.*.*' --always --dirty 2>/dev/null || echo dev)"
 KIT_TARGETS="heavy board board-wait swarm swarm-rr swarm-dry swarm-profile swarm-kit-check batch"
+METRICS_TARGETS="metrics dashboard rr-metrics railway-import"
 drift=0; warn(){ echo "sync: $*" >&2; }
+# METRICS_IMPL=repo in the profile: the repo has its own metrics collector; the kit's metrics/ files stay out
+metrics_impl="$(grep -E '^METRICS_IMPL=' "$repo/.claude/swarm.env" 2>/dev/null | head -1 | sed -E 's/^METRICS_IMPL=//; s/[[:space:]]*#.*$//; s/^"//; s/"$//' || true)"
+metrics_impl="${metrics_impl:-kit}"
 
 # repo-owned files the kit must not overwrite (KIT_KEEP in .claude/swarm.env, space separated, repo-relative)
 keep=" $(grep -E '^KIT_KEEP=' "$repo/.claude/swarm.env" 2>/dev/null | head -1 | sed -E 's/^KIT_KEEP=//; s/[[:space:]]*#.*$//; s/^"//; s/"$//' || true) "
@@ -31,6 +37,7 @@ keep=" $(grep -E '^KIT_KEEP=' "$repo/.claude/swarm.env" 2>/dev/null | head -1 | 
 # 1. kit-owned files
 while IFS= read -r -d '' f; do
   rel="${f#"$KIT/kit/"}"
+  if [ "$metrics_impl" = repo ] && [[ "$rel" == metrics/* ]]; then continue; fi
   if [[ "$keep" == *" $rel "* ]]; then
     [ "$check" = 1 ] || echo "sync: keeping repo-owned $rel (KIT_KEEP)"
     continue
@@ -86,9 +93,18 @@ else
   warn "no root Makefile - swarm.mk needs one (create it with 'include swarm.mk' and the DV targets)"
 fi
 
+# 4b. metrics (kit collector): Makefile include + a starter metrics.json (repo-owned once written)
+if [ "$metrics_impl" != repo ] && [ -f "$mk" ]; then
+  clash=""
+  for t in $METRICS_TARGETS; do grep -qE "^$t:" "$mk" && clash="$clash $t"; done
+  [ -n "$clash" ] && { warn "Makefile defines metrics target(s):$clash - remove them (metrics/metrics.mk provides them) or set METRICS_IMPL=repo, then re-run"; exit 1; }
+  grep -qE '^-?include +metrics/metrics\.mk' "$mk" || printf '\n# shared DV metrics targets: metrics dashboard rr-metrics railway-import (markrthomas/dv-swarm-kit)\ninclude metrics/metrics.mk\n' >> "$mk"
+  [ -f "$repo/metrics/metrics.json" ] || (cd "$repo" && python3 metrics/collect.py --init)
+fi
+
 # 5. .gitignore
 gi="$repo/.gitignore"; touch "$gi"
-for p in "/$rr_dir/runs/" "/docker/last-run-metrics.json"; do grep -qxF "$p" "$gi" || echo "$p" >> "$gi"; done
+for p in "/$rr_dir/runs/" "/docker/last-run-metrics.json" "/metrics/_capture/" "/.railway-import/"; do grep -qxF "$p" "$gi" || echo "$p" >> "$gi"; done
 mkdir -p "$repo/$rr_dir/board"; [ -e "$repo/$rr_dir/board/.gitkeep" ] || : > "$repo/$rr_dir/board/.gitkeep"
 
 # 6. version stamp
