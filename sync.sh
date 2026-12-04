@@ -24,7 +24,7 @@ check=0
 repo="${1:?usage: sync.sh [--check] <repo checkout>}"
 repo="$(cd "$repo" && pwd)"
 ver="$(git -C "$KIT" describe --tags --match 'v*.*.*' --always --dirty 2>/dev/null || echo dev)"
-KIT_TARGETS="heavy board board-wait swarm swarm-rr swarm-dry swarm-profile swarm-kit-check batch"
+KIT_TARGETS="heavy board board-wait swarm swarm-rr swarm-dry swarm-profile swarm-kit-check batch help-kit"
 METRICS_TARGETS="metrics dashboard rr-metrics railway-import"
 drift=0; warn(){ echo "sync: $*" >&2; }
 # METRICS_IMPL=repo in the profile: the repo has its own metrics collector; the kit's metrics/ files stay out
@@ -89,6 +89,9 @@ if [ -f "$mk" ]; then
   for t in $KIT_TARGETS; do grep -qE "^$t:" "$mk" && clash="$clash $t"; done
   [ -n "$clash" ] && { warn "Makefile defines kit target(s):$clash - remove them (swarm.mk provides them), then re-run"; exit 1; }
   grep -qE '^-?include +swarm\.mk' "$mk" || printf '\n# shared swarm/infra targets (markrthomas/dv-swarm-kit)\ninclude swarm.mk\n' >> "$mk"
+  # help: the kit's lines come from `make help-kit` (kept current by the kit) instead of hand-copied echo lines.
+  # The three legacy kit echo lines (kit < v0.7.0) are replaced by the call; else it is appended to the help recipe.
+  python3 "$KIT/tools/wire_help.py" "$mk" || warn "could not wire help-kit into the help target - add '@\$(MAKE) --no-print-directory help-kit' to it"
 else
   warn "no root Makefile - swarm.mk needs one (create it with 'include swarm.mk' and the DV targets)"
 fi
