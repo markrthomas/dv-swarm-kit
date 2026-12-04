@@ -27,7 +27,11 @@ Canonical origin: the swarm built in `markrthomas/eth-dj-to-pcie-pipe-bridge` (O
   (verification, design / RTL incl. yosys generic synthesis + verilator lint, CI / compute via rusage, AI / swarm
   usage), advisory regression flags, idempotent runs; each repo says what it measures in its own
   `metrics/metrics.json` (+ optional `coefficients.json`, `collect_local.py`). `METRICS_IMPL=repo` keeps a repo's
-  own collector (axi-on-ucie-to-mem, ucie2-pipe7-bridge).
+  own collector (none today; axi-on-ucie-to-mem and ucie2-pipe7-bridge moved onto the kit in v0.6.0).
+- **Railway import** (`.github/workflows/metrics-import.yml`, v0.7.3): daily (and on dispatch), with `METRICS=yes`
+  and a `metrics-data` branch, runs `make railway-import` and puts any new Railway runs on `swarm/metrics-import`
+  with a PR to merge; later imports stack on that branch while the PR is open.  Never pushes to the default
+  branch.  The PR step needs the repo setting *Allow GitHub Actions to create and approve pull requests*.
   See [`kit/metrics/README.md`](kit/metrics/README.md).
 - Make targets (`swarm.mk`): `swarm`, `swarm-rr`, `swarm-dry`, `batch`, `board`, `heavy T=..`, `swarm-profile`, `swarm-kit-check`, `help-kit`.
 - `make help` (and `make` with no arguments where `help` is the default goal): the repo's own lines, then `help-kit` prints the kit's targets and, when metrics are on, the metrics targets, filled in from `.claude/swarm.env`. `sync.sh` wires the call into the repo's `help:` recipe (`tools/wire_help.py`), replacing the hand-copied kit lines of kit < v0.7.0, so the kit's help never goes stale in a repo.
