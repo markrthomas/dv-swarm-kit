@@ -48,7 +48,7 @@ while IFS= read -r -d '' f; do
     mkdir -p "$(dirname "$repo/$rel")"; cp "$f" "$repo/$rel"
     case "$rel" in *.sh) chmod +x "$repo/$rel" ;; esac
   fi
-done < <(find "$KIT/kit" -type f -print0)
+done < <(find "$KIT/kit" -type f ! -path "*/__pycache__/*" ! -name "*.pyc" -print0)
 
 if [ "$check" = 1 ]; then
   echo "kit: $(cat "$repo/.claude/swarm-kit.version" 2>/dev/null || echo none) installed, $ver available"
@@ -104,7 +104,7 @@ fi
 
 # 5. .gitignore
 gi="$repo/.gitignore"; touch "$gi"
-for p in "/$rr_dir/runs/" "/docker/last-run-metrics.json" "/metrics/_capture/" "/.railway-import/"; do grep -qxF "$p" "$gi" || echo "$p" >> "$gi"; done
+for p in "/$rr_dir/runs/" "/docker/last-run-metrics.json" "/metrics/_capture/" "/metrics/__pycache__/" "/.railway-import/"; do grep -qxF "$p" "$gi" || echo "$p" >> "$gi"; done
 mkdir -p "$repo/$rr_dir/board"; [ -e "$repo/$rr_dir/board/.gitkeep" ] || : > "$repo/$rr_dir/board/.gitkeep"
 
 # 6. version stamp
