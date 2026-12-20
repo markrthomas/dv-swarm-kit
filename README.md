@@ -30,7 +30,7 @@ Canonical origin: the swarm built in `markrthomas/eth-dj-to-pcie-pipe-bridge` (O
   own collector (none today; axi-on-ucie-to-mem and ucie2-pipe7-bridge moved onto the kit in v0.6.0).
 - **Railway import** (`.github/workflows/metrics-import.yml`, v0.7.3): daily (and on dispatch), with `METRICS=yes`
   and a `metrics-data` branch, runs `make railway-import` and puts any new Railway runs on `swarm/metrics-import`
-  with a PR to merge; later imports stack on that branch while the PR is open.  Never pushes to the default
+  with a PR to merge; later imports stack on that branch while the PR is open; with no open PR the branch is rebuilt from the default branch and replaced (v0.8.1), so a leftover branch from a closed PR never blocks it.  Never pushes to the default
   branch.  The PR step needs the repo setting *Allow GitHub Actions to create and approve pull requests*.
   See [`kit/metrics/README.md`](kit/metrics/README.md).
 - **Build parallelism** (`tools/build_jobs.sh`, v0.8.0): prints `min(CPU quota | nproc, memory / 3 GB)` (>= 1). In a
