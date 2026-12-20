@@ -33,6 +33,11 @@ Canonical origin: the swarm built in `markrthomas/eth-dj-to-pcie-pipe-bridge` (O
   with a PR to merge; later imports stack on that branch while the PR is open.  Never pushes to the default
   branch.  The PR step needs the repo setting *Allow GitHub Actions to create and approve pull requests*.
   See [`kit/metrics/README.md`](kit/metrics/README.md).
+- **Build parallelism** (`tools/build_jobs.sh`, v0.8.0): prints `min(CPU quota | nproc, memory / 3 GB)` (>= 1). In a
+  container `nproc` shows the host's cores; a verilated-UVM g++ peaks at ~2.5 GB, so `-j $(nproc)` on a many-core,
+  small-RAM box OOM-kills the build. `docker/entrypoint.sh` exports `JOBS` from it; DV Makefiles default with
+  `JOBS ?= $(shell <top>/tools/build_jobs.sh 2>/dev/null || nproc)`. `BUILD_JOB_MB` changes the per-job budget;
+  `tools/test_build_jobs.sh` is its table test.
 - Make targets (`swarm.mk`): `swarm`, `swarm-rr`, `swarm-dry`, `batch`, `board`, `heavy T=..`, `swarm-profile`, `swarm-kit-check`, `help-kit`.
 - `make help` (and `make` with no arguments where `help` is the default goal): the repo's own lines, then `help-kit` prints the kit's targets and, when metrics are on, the metrics targets, filled in from `.claude/swarm.env`. `sync.sh` wires the call into the repo's `help:` recipe (`tools/wire_help.py`), replacing the hand-copied kit lines of kit < v0.7.0, so the kit's help never goes stale in a repo.
 - Run targets: GitHub Actions (`swarm.yml` → `swarm-run.yml`), Codespaces (`.devcontainer/`), Railway (`railway.toml`).
