@@ -33,6 +33,13 @@ Canonical origin: the swarm built in `markrthomas/eth-dj-to-pcie-pipe-bridge` (O
   with a PR to merge; later imports stack on that branch while the PR is open; with no open PR the branch is rebuilt from the default branch and replaced (v0.8.1), so a leftover branch from a closed PR never blocks it.  Never pushes to the default
   branch.  The PR step needs the repo setting *Allow GitHub Actions to create and approve pull requests*.
   See [`kit/metrics/README.md`](kit/metrics/README.md).
+- **Swarm run reporting and limits** (`docker/swarm.sh`, v0.9.0):
+  - **Report for every run.** On every exit (clean, failed, timed out or crashed), `swarm.sh` sends a `swarm-report` `repository_dispatch`. `.github/workflows/swarm-report.yml` comments it on the repo's **"Swarm run reports"** issue as the Actions bot, @-mentioning the owner, so you get a GitHub notification. A PR opened with your own token, or a clean run that pushes nothing, would otherwise notify nobody. The comment carries the result, time, cost, the run's PRs and the manager's report. Needs a `GITHUB_TOKEN` with Contents write and Issues enabled; `SWARM_NOTIFY=0` turns it off.
+  - **Time limit.** `SWARM_TIMEOUT` (default `4h`, `0` = none) stops a stuck session (exit 124); the report still goes out.
+  - **Live progress.** The CLI runs with `--output-format stream-json`; `docker/swarm_progress.py` prints one line per tool call and sub-agent dispatch, and keeps the raw stream in `docker/last-run-stream.jsonl`. `last-run-metrics.json` is unchanged.
+  - **Cluster priority.** `rr-manager` debugs suspected DUT bugs first, then the clusters hit by the most seeds. Leftover clusters are listed with their repro command.
+  - **DUT-fix proposals.** `rr-debugger` puts an RTL fix on `swarm/<date>-dutfix-<cluster>`, which is never merged into the run's branch; `swarm.sh` opens it as its own draft PR ("DUT fix proposal").
+  - **Allow list.** `python3 test/*` and `python3 tests/*` are allowed (repos keep `rr.py` under `test/random`).
 - **Build parallelism** (`tools/build_jobs.sh`, v0.8.0): prints `min(CPU quota | nproc, memory / 3 GB)` (>= 1). In a
   container `nproc` shows the host's cores; a verilated-UVM g++ peaks at ~2.5 GB, so `-j $(nproc)` on a many-core,
   small-RAM box OOM-kills the build. `docker/entrypoint.sh` exports `JOBS` from it; DV Makefiles default with
