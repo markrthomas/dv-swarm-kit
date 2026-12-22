@@ -40,7 +40,7 @@ Canonical origin: the swarm built in `markrthomas/eth-dj-to-pcie-pipe-bridge` (O
   `tools/test_build_jobs.sh` is its table test.
 - Make targets (`swarm.mk`): `swarm`, `swarm-rr`, `swarm-dry`, `batch`, `board`, `heavy T=..`, `swarm-profile`, `swarm-kit-check`, `help-kit`.
 - `make help` (and `make` with no arguments where `help` is the default goal): the repo's own lines, then `help-kit` prints the kit's targets and, when metrics are on, the metrics targets, filled in from `.claude/swarm.env`. `sync.sh` wires the call into the repo's `help:` recipe (`tools/wire_help.py`), replacing the hand-copied kit lines of kit < v0.7.0, so the kit's help never goes stale in a repo.
-- Run targets: GitHub Actions (`swarm.yml` → `swarm-run.yml`), Codespaces (`.devcontainer/`), Railway (`railway.toml`).
+- Run targets: GitHub Actions (`swarm.yml` → `swarm-run.yml`), Codespaces (`.devcontainer/`), Railway (`railway.toml` until 2027-01-01, then `.railway/railway.ts` Infrastructure as Code: [docs/railway-iac.md](docs/railway-iac.md), template `templates/railway.ts`).
 
 ## Using it
 ```bash
