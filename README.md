@@ -40,6 +40,7 @@ Canonical origin: the swarm built in `markrthomas/eth-dj-to-pcie-pipe-bridge` (O
   - **Cluster priority.** `rr-manager` debugs suspected DUT bugs first, then the clusters hit by the most seeds. Leftover clusters are listed with their repro command.
   - **DUT-fix proposals.** `rr-debugger` puts an RTL fix on `swarm/<date>-dutfix-<cluster>`, which is never merged into the run's branch; `swarm.sh` opens it as its own draft PR ("DUT fix proposal").
   - **Allow list.** `python3 test/*` and `python3 tests/*` are allowed (repos keep `rr.py` under `test/random`).
+  - **Quiet clean runs** (v0.9.1). No PR when a run only touched status-board files (`$RR_DIR/board/`); the run report still goes out. Run branches carry the time (`swarm/<date>-<HHMM>-<kind>`), so runs on one day never share a branch.
 - **Build parallelism** (`tools/build_jobs.sh`, v0.8.0): prints `min(CPU quota | nproc, memory / 3 GB)` (>= 1). In a
   container `nproc` shows the host's cores; a verilated-UVM g++ peaks at ~2.5 GB, so `-j $(nproc)` on a many-core,
   small-RAM box OOM-kills the build. `docker/entrypoint.sh` exports `JOBS` from it; DV Makefiles default with
