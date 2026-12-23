@@ -8,10 +8,9 @@
 
 What that means here:
 
-- **Every DV repo's batch service** depends on the kit's `railway.toml` for its Dockerfile path
-  (`docker/Dockerfile.railway`), its start command (`docker/entrypoint.sh ci`), its watch patterns and restart
-  policy `NEVER`. After the cutoff those settings are no longer read. The service would then build the root
-  `Dockerfile` (compiling the toolchain, which runs past Railway's ~40-minute build limit) and could restart again.
+- **The repos' `railway.toml` was mostly not in effect.** On 2026-12-23 the project's services showed dashboard values:
+  root `/Dockerfile` on four of them and restart ON_FAILURE ×10 on five. Only tilelink's swarm and axi used
+  `docker/Dockerfile.railway`. So the toml's intent (prebuilt image, restart `NEVER`) is now set explicitly in IaC.
 - **New services**, such as a Swarm B service, can't use a config file at all. On tilelink (2026-12-21) the swarm
   service ignored `/railway.swarm-rr.toml` and ran the batch. It works with dashboard settings only.
 
@@ -19,46 +18,50 @@ The replacement is **Infrastructure as Code**: one `.railway/railway.ts` per Rai
 Railway CLI (`railway config plan` / `railway config apply`). It is not read at deploy time, so dashboard edits made
 after an apply show up as drift in the next `plan`.
 
-## The file
+## One project, one file
 
-[`templates/railway.ts`](../templates/railway.ts) is the starting point. It is seeded into each repo as
-`.railway/railway.ts` and is then repo-owned, like `docker/Dockerfile.railway`. It holds the same settings as
-`railway.toml`, plus the parts Config as Code couldn't express:
+Every DV repo's Railway service lives in **one** project, `GitHub-Container-Runs`: one batch service per repo,
+plus tilelink's Swarm B. Railway IaC describes a whole project, so there is exactly **one** file for it:
+[`.railway/railway.ts`](../.railway/railway.ts) at the root of this kit repo. It lives outside `kit/`, so
+`sync.sh` never copies it into a repo.
 
-| setting | batch service | swarm service |
+**A DV repo must not carry its own `.railway/railway.ts`.** Applied, it would describe `GitHub-Container-Runs`
+without the other repos' services. The five per-repo files merged on 2026-12-22 were removed for this reason.
+
+The file mirrors each service's settings as read from the project on 2026-12-23 (`railway status --json`), with
+two deliberate changes:
+
+| service | Dockerfile | change |
 |---|---|---|
-| `build.builder` / `dockerfilePath` | `DOCKERFILE` / `docker/Dockerfile.railway` | same, and Railway variable `WITH_CLAUDE=1` |
-| `build.watchPatterns` | `railway.toml`'s list: everything except docs, `.github/` and `LICENSE*` | only `docker/rr-swarm-task.md`, so ordinary pushes never start a swarm |
-| `deploy.startCommand` | `docker/entrypoint.sh ci` | `docker/entrypoint.sh swarm --task docker/rr-swarm-task.md` |
-| `deploy.restartPolicyType` | `NEVER` | `NEVER` |
-| `deploy.limitOverride.containers` | 8 vCPU, 8 GB | 8 vCPU, 8 GB |
-| `deploy.cronSchedule` | not set: on push or Redeploy | not set: add one once runs are understood |
+| `tilelink-to-AXI4-bridge`, `eth-dj-to-pcie-pipe-bridge`, `ucie2-pipe7-bridge` | root `/Dockerfile` | restart `NEVER` (was ON_FAILURE ×10, except ucie2) |
+| `pcie-on-ucie-3d` | root `/Dockerfile` | restart `NEVER`; keeps its 2-vCPU limit |
+| `axi-on-ucie-to-mem` | `docker/Dockerfile.railway` | restart `NEVER` |
+| `tilelink-swarm-b` | `docker/Dockerfile.railway` | watch patterns = `docker/rr-swarm-task.md` only (was: every push), start command `entrypoint.sh swarm --task docker/rr-swarm-task.md` |
 
-`variables: { managed: false }` means IaC never reads or writes Railway variables. `GITHUB_TOKEN`,
-`CLAUDE_CODE_OAUTH_TOKEN` and `WITH_CLAUDE` stay in Railway only, never in the file. Field names were checked
-against the `railway` SDK 3.26.0 type definitions (`BuildConfig`, `DeployConfig`), and the template typechecks
-under `tsc --strict`. `plan` needs a logged-in CLI and the linked project, so it can't run in CI here.
+Notes:
+- Start commands are left to each image's default (`entrypoint.sh ci`), except the swarm's.
+- `variables: { managed: false }`: tokens and other variables stay in Railway, never in the file.
+- Typechecked with `tsc --strict` against the `railway` SDK 3.26.0.
 
-## Per repo, from a terminal with the Railway CLI (about 10 minutes each)
+## Applying it, from a terminal with the Railway CLI (5.49.1 or newer)
 
-1. Get the CLI, **5.49.1 or newer**: `railway upgrade` (or `npm i -g @railway/cli`), then `railway login`.
-2. From the repo root, run `railway link` and pick the repo's project and its `production` environment.
-3. `railway config pull`. This writes `.railway/railway.ts` (an import of what exists today) plus
-   `.railway/README.md`, and shows the real project and service names.
-4. Replace the pulled file's body with the template, keeping the **names** from the pulled file: the project name
-   and each `service("<name>")`. Delete the swarm service from the template if the repo has none.
-5. `railway config plan`, then review it. Expect:
-   - changes only to the build and deploy fields above, or none at all;
-   - **no `destroy` entries.** Railway doesn't document whether `apply` removes services that are missing from the
-     file. If a destroy appears, a service name doesn't match: fix the name instead of applying.
-6. `railway config apply`. Then Redeploy the batch service. Its log should start with
-   `entrypoint: JOBS=… (nproc=…, cpu.max=…)`. A swarm service's log should show `swarm.sh: image has no .git - cloned …`.
-7. Take the service off Config as Code:
-   - in the dashboard, go to the batch service's *Settings → Config-as-code* and clear the file path;
-   - commit `.railway/` in a PR.
+```bash
+cd dv-swarm-kit            # the repo root that holds .railway/railway.ts
+railway link               # markt's Projects -> GitHub-Container-Runs -> production
+npm install railway        # only if plan says it can't find railway/iac
+railway config plan        # review it
+railway config apply
+```
 
-   `railway.toml` is removed from the repos by a later kit release, once every repo is on IaC. Until then it is
-   harmless: a service with no config-file path doesn't read it. On tilelink's swarm service the dashboard start
-   command won over `railway.toml`'s.
+**Don't run `railway config pull` here, or in any repo that has the file.** It writes its own `.railway/railway.ts`.
 
-If `plan` shows drift later, someone changed a setting in the dashboard: either copy it into the file or re-apply.
+Review the `plan` before applying:
+- Expect only the changes in the table above, or settings Railway records differently.
+- Expect **no `destroy`** and **no new service**. Either one means a name doesn't match: fix the file, don't apply.
+
+After `apply`:
+- Redeploy one batch service and check its log.
+- Clear any service's *Settings → Config-as-code* file path, if one is set.
+
+**Adding a service** (a new repo, or another swarm): add it to this file in a kit PR, then plan and apply.
+**Dashboard edits after an apply** show up as drift in the next `plan`: copy them into the file, or re-apply.
