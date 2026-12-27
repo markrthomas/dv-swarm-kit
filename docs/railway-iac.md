@@ -48,7 +48,7 @@ Notes:
 ```bash
 cd dv-swarm-kit            # the repo root that holds .railway/railway.ts
 railway link               # markt's Projects -> GitHub-Container-Runs -> production
-npm install railway        # only if plan says it can't find railway/iac
+npm install --no-save railway   # once per clone: the SDK the file imports (node_modules/ is git-ignored)
 railway config plan        # review it
 railway config apply
 ```
@@ -65,3 +65,7 @@ After `apply`:
 
 **Adding a service** (a new repo, or another swarm): add it to this file in a kit PR, then plan and apply.
 **Dashboard edits after an apply** show up as drift in the next `plan`: copy them into the file, or re-apply.
+
+**Applied 2026-12-26** (`railway config apply`: 0 added, 9 changed, 0 destroyed, all 6 services). The plan held
+exactly the intended changes: restart `NEVER` on four batch services (ucie2 already had it), the swarm's watch
+path, and builder/Dockerfile values recording what each service already used.
