@@ -40,6 +40,7 @@ Canonical origin: the swarm built in `markrthomas/eth-dj-to-pcie-pipe-bridge` (O
   - **Cluster priority.** `rr-manager` debugs suspected DUT bugs first, then the clusters hit by the most seeds. Leftover clusters are listed with their repro command.
   - **DUT-fix proposals.** `rr-debugger` puts an RTL fix on `swarm/<date>-dutfix-<cluster>`, which is never merged into the run's branch; `swarm.sh` opens it as its own draft PR ("DUT fix proposal").
   - **Allow list.** `python3 test/*` and `python3 tests/*` are allowed (repos keep `rr.py` under `test/random`).
+  - **No stranded worker branches** (v0.9.2). A `swarm/*` branch pushed during the run with work the run branch lacks (outside the status board) gets its own draft PR, "unmerged worker branch". ucie2's 2026-12-29 bootstrap was left on its worker branch while the manager reported it merged.
   - **Preflight failures report too** (v0.9.2). The exit trap is set before the `claude` and credential checks, and `fail()` puts the reason in the report. A misconfigured swarm (no `WITH_CLAUDE` image, no token) says why on the repo's issue instead of stopping silently.
   - **Quiet clean runs** (v0.9.1). No PR when a run only touched status-board files (`$RR_DIR/board/`); the run report still goes out. Run branches carry the time (`swarm/<date>-<HHMM>-<kind>`), so runs on one day never share a branch.
 - **Build parallelism** (`tools/build_jobs.sh`, v0.8.0): prints `min(CPU quota | nproc, memory / 3 GB)` (>= 1). In a

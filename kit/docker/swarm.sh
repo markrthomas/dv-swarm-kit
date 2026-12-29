@@ -193,6 +193,7 @@ out=$(mktemp)
 rc=0
 start_sha=$(git rev-parse HEAD 2>/dev/null || true)
 dutfix_before="$(git ls-remote --heads origin 'refs/heads/swarm/*-dutfix-*' 2>/dev/null | awk '{print $2}' || true)"
+swarm_before="$(git ls-remote --heads origin 'refs/heads/swarm/*' 2>/dev/null | awk '{print $2}' || true)"
 tmo="${SWARM_TIMEOUT:-4h}"
 echo "swarm.sh: starting the session (time limit ${tmo/#0/none}; progress below, raw stream -> docker/last-run-stream.jsonl)"
 set +e
@@ -302,6 +303,42 @@ open_dutfix_prs() {
   done
 }
 open_dutfix_prs || true
+
+# Safety net for a manager that forgets to merge a worker branch (ucie2, 2026-12-29: the bootstrap lived only on
+# swarm/<date>-rr-bootstrap while the run branch had no commits).  Any swarm/* branch pushed during this run - not the
+# run branch, not a dutfix branch - with commits the run branch lacks and changes outside the status board gets
+# its own draft PR, so no worker's work is stranded.
+open_unmerged_worker_prs() {
+  [ "${SWARM_OPEN_PR:-1}" != 0 ] && [ -n "${GITHUB_TOKEN:-}" ] && command -v gh >/dev/null || return 0
+  local base b url bf other board="${RR_DIR:-dv/random}/board/"
+  base="$(gh repo view ${GH_REPO:+"$GH_REPO"} --json defaultBranchRef -q .defaultBranchRef.name 2>/dev/null || echo main)"
+  git fetch -q origin "$base" "$SWARM_BRANCH" 2>/dev/null || true
+  for b in $(git ls-remote --heads origin 'refs/heads/swarm/*' 2>/dev/null | awk '{print $2}'); do
+    printf '%s\n' "$swarm_before" | grep -qxF "$b" && continue
+    b="${b#refs/heads/}"
+    case "$b" in "$SWARM_BRANCH"|*-dutfix-*) continue ;; esac
+    git fetch -q origin "$b" 2>/dev/null || continue
+    # commits the run branch (or, if it was never pushed, the base) does not already contain
+    local into="origin/$SWARM_BRANCH"; git rev-parse -q --verify "$into" >/dev/null || into="origin/$base"
+    [ -n "$(git rev-list "$into..FETCH_HEAD" 2>/dev/null | head -1)" ] || continue
+    other="$(git diff --name-only "origin/$base...FETCH_HEAD" 2>/dev/null | grep -v "^${board}" || true)"
+    [ -n "$other" ] || continue
+    url="$(gh pr list ${GH_REPO:+--repo "$GH_REPO"} --head "$b" --state open --json url -q '.[0].url' 2>/dev/null || true)"
+    if [ -z "$url" ]; then
+      bf="$(mktemp)"
+      {
+        echo "**Worker branch not merged into the run branch \`$SWARM_BRANCH\`** - opened by \`docker/swarm.sh\` so the work is not stranded. Check the run report before merging."
+        echo; git log --format='### %s%n%n%b' "origin/$base..FETCH_HEAD" 2>/dev/null | head -c 6000
+        echo; echo "---"; echo "🤖 Generated with [Claude Code](https://claude.com/claude-code) (dv-swarm-kit \`docker/swarm.sh\`)"
+      } > "$bf"
+      url="$(gh pr create ${GH_REPO:+--repo "$GH_REPO"} --draft --base "$base" --head "$b" \
+               --title "swarm (unmerged worker branch): $b" --body-file "$bf" 2>/dev/null || true)"
+      rm -f "$bf"
+    fi
+    [ -n "$url" ] && { echo "swarm.sh: unmerged worker branch PR: $url"; PR_URLS="$PR_URLS $url"; }
+  done
+}
+open_unmerged_worker_prs || true
 # the manager's final report, in the job log too (the artifact holds the same text plus token usage)
 echo "===== swarm report (last 4000 chars) ====="
 python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("result") or "(no result - see the claude output above)")' docker/last-run-metrics.json || true
