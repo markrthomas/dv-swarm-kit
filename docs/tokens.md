@@ -52,7 +52,8 @@ still pushes its branch and prints the compare link to open the PR by hand. The 
   Workflows permission, so it cannot change `.github/workflows` or reach the Actions secrets), 30-90 day expiry.
 - The Railway GitHub app: Only select repositories, the Railway repos only.
 - Every repo: `protect-default-branch` ruleset (main only through a PR); dv-swarm-kit also `protect-release-tags`
-  (every repo runs `swarm-run.yml@v0`).
+  (every repo runs `swarm-run.yml@v0`). It blocks updating or deleting `v*` tags, not creating them, so the
+  `release-tag` workflow (repo `GITHUB_TOKEN`, `contents: write`) can add `vX.Y.Z` but cannot move `v0`.
 - Public repos: secret scanning + push protection on; Actions fork-PR workflows "Require approval for all external
   contributors".
 - Railway runs on demand only (no cron; `watchPatterns` skip docs-only pushes) - nothing runs unattended.

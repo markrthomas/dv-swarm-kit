@@ -1,0 +1,50 @@
+# Creates the kit's release tag v<VERSION> when a change to the root VERSION file lands on main.
+# Why: Claude sessions can push branches but not tags, so a kit release used to wait on a hand-pushed tag.
+# The repo's own GITHUB_TOKEN creates the tag.  The protect-release-tags ruleset blocks updating or deleting v* tags,
+# not creating them, so this job can make a NEW tag, can never move an existing one, and leaves v0 alone: moving the
+# floating v0 stays a deliberate admin step (README "Changing the kit").
+name: release-tag
+
+on:
+  push:
+    branches: [main]
+    paths: [VERSION]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-tag
+  cancel-in-progress: false
+
+jobs:
+  tag:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+      - name: Create v<VERSION> if it does not exist
+        run: |
+          set -euo pipefail
+          ver="$(tr -d '[:space:]' < VERSION)"
+          [[ "$ver" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::VERSION '$ver' is not X.Y.Z"; exit 1; }
+          tag="v$ver"
+          if git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null; then
+            echo "$tag already exists at $(git rev-parse "$tag^{commit}") - nothing to do (bump VERSION for a new release)"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "$tag" -m "dv-swarm-kit $tag" "$GITHUB_SHA"
+          git push origin "refs/tags/$tag"
+          {
+            echo "Created **$tag** at \`${GITHUB_SHA::7}\`."
+            echo
+            echo "Next, by hand (admin; protect-release-tags blocks moving v0 from Actions):"
+            echo '```'
+            echo "git fetch --tags && git tag -f v0 $tag^{commit} && git push -f origin v0"
+            echo '```'
+            echo "Then run sync.sh in each DV repo and open the sync PRs."
+          } >> "$GITHUB_STEP_SUMMARY"
