@@ -13,6 +13,7 @@ import { defineRailway, github, project, service } from "railway/iac";
 //      ON_FAILURE re-ran a failed batch up to 10 times (tilelink looped once a minute on 2026-12-21).
 //   2. tilelink-swarm-b: deploys only when docker/rr-swarm-task.md changes (was: every push to main), so ordinary
 //      merges no longer start - or kill - a swarm session.  Redeploy in Railway still runs one on demand.
+// Added 2026-12-27: tilelink-swarm-b nightly (cron); axi-swarm-b and ucie2-swarm-b (new services, same shape).
 // Variables (GITHUB_TOKEN, CLAUDE_CODE_OAUTH_TOKEN, WITH_CLAUDE, ...) stay in Railway: `variables: { managed: false }`.
 
 const ROOT_DOCKERFILE = "/Dockerfile";                     // the repo's own Dockerfile (builds its toolchain)
@@ -27,6 +28,20 @@ function batch(name: string, repo: string, dockerfilePath: string, extra: Record
   });
 }
 
+// Swarm B service.  Railway variables (set per service, never here): WITH_CLAUDE=1 (build arg: Claude Code + gh in
+// docker/Dockerfile.railway), CLAUDE_CODE_OAUTH_TOKEN, GITHUB_TOKEN (fine-grained, that repo only: Contents + Pull
+// requests read/write).  Without them the first deploy just fails fast; set them, then Redeploy.
+function swarmB(name: string, repo: string, cronSchedule?: string) {
+  return service(name, {
+    source: github(`markrthomas/${repo}`, { branch: "main" }),
+    build: { builder: "DOCKERFILE", dockerfilePath: RAILWAY_DOCKERFILE, watchPatterns: ["docker/rr-swarm-task.md"] },
+    deploy: { ...ONCE, startCommand: "docker/entrypoint.sh swarm --task docker/rr-swarm-task.md",
+              ...(cronSchedule ? { cronSchedule } : {}) },
+  });
+}
+// tilelink's swarm nightly at 10:17 UTC (03:17 Denver): ~2-6 min and ~$0.03-0.10 per clean run (Dec 2026).
+const NIGHTLY = "17 10 * * *";
+
 export default defineRailway(() => {
   const services = [
     batch("tilelink-to-AXI4-bridge", "tilelink-to-AXI4-bridge", ROOT_DOCKERFILE),
@@ -36,13 +51,11 @@ export default defineRailway(() => {
     batch("axi-on-ucie-to-mem", "axi-on-ucie-to-mem", RAILWAY_DOCKERFILE),
     batch("ucie2-pipe7-bridge", "ucie2-pipe7-bridge", ROOT_DOCKERFILE),
 
-    // Swarm B on tilelink: one random-regression swarm session per deploy (docker/rr-swarm-task.md).
-    // Railway variables: WITH_CLAUDE=1 (build arg: Claude Code + gh), CLAUDE_CODE_OAUTH_TOKEN, GITHUB_TOKEN.
-    service("tilelink-swarm-b", {
-      source: github("markrthomas/tilelink-to-AXI4-bridge", { branch: "main" }),
-      build: { builder: "DOCKERFILE", dockerfilePath: RAILWAY_DOCKERFILE, watchPatterns: ["docker/rr-swarm-task.md"] },
-      deploy: { ...ONCE, startCommand: "docker/entrypoint.sh swarm --task docker/rr-swarm-task.md" },
-    }),
+    // Swarm B services: one random-regression swarm session per deploy (docker/rr-swarm-task.md), on Redeploy,
+    // on a change to the task file, or on the cron schedule.  Each reports to its repo's "Swarm run reports" issue.
+    swarmB("tilelink-swarm-b", "tilelink-to-AXI4-bridge", NIGHTLY),
+    swarmB("axi-swarm-b", "axi-on-ucie-to-mem"),           // public repo; random tier present
+    swarmB("ucie2-swarm-b", "ucie2-pipe7-bridge"),         // public repo; RR_STATUS=bootstrap: the first run builds the tier
   ];
 
   return project("GitHub-Container-Runs", {

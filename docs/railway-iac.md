@@ -63,6 +63,16 @@ After `apply`:
 - Redeploy one batch service and check its log.
 - Clear any service's *Settings → Config-as-code* file path, if one is set.
 
+**Swarm B services** (added 2026-12-27): `tilelink-swarm-b` (nightly, `17 10 * * *` UTC), `axi-swarm-b`,
+`ucie2-swarm-b` (on demand). They share one shape (`swarmB()` in the file): `docker/Dockerfile.railway`,
+`entrypoint.sh swarm --task docker/rr-swarm-task.md`, restart `NEVER`, and watch patterns limited to the task file.
+Each needs three Railway variables, set in the dashboard and never in the file:
+- `WITH_CLAUDE=1`, a build arg that adds Claude Code and gh; the `templates/Dockerfile.railway` block has it;
+- `CLAUDE_CODE_OAUTH_TOKEN`;
+- `GITHUB_TOKEN`: fine-grained, that repo only, Contents + Pull requests read/write.
+
+A new swarm service's first deploy, before its variables exist, fails fast; Redeploy once they are set.
+
 **Adding a service** (a new repo, or another swarm): add it to this file in a kit PR, then plan and apply.
 **Dashboard edits after an apply** show up as drift in the next `plan`: copy them into the file, or re-apply.
 
