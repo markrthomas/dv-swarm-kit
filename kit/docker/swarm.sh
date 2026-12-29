@@ -78,16 +78,6 @@ if [ "$dry" = 1 ]; then
   exit 0
 fi
 
-command -v claude >/dev/null || { echo "swarm.sh: claude CLI not found (build the image with WITH_CLAUDE=1)" >&2; exit 2; }
-. docker/provider-env.sh
-swarm_resolve_provider || exit 2
-
-if [ -n "${GITHUB_TOKEN:-}" ]; then   # lets the swarm push a branch / open a draft PR (gh reads GITHUB_TOKEN itself)
-  git config --global url."https://x-access-token:${GITHUB_TOKEN}@github.com/".insteadOf "https://github.com/"
-  git config --global user.name  "${GIT_AUTHOR_NAME:-${PROJECT}-swarm}"
-  git config --global user.email "${GIT_AUTHOR_EMAIL:-${PROJECT}-swarm@users.noreply.github.com}"
-fi
-
 home="$PWD"   # where the caller expects docker/last-run-metrics.json (the swarm workflow uploads it from here)
 t_start=$(date +%s)
 rm -f "$home/docker/last-run-metrics.json"   # a stale one from an earlier run must not be reported as this run's
@@ -107,15 +97,15 @@ notify_run() {
   [ -n "${GITHUB_ACTIONS:-}" ] && where="actions${GITHUB_RUN_ID:+ run $GITHUB_RUN_ID}"
   [ -n "${CODESPACES:-}" ] && where=codespaces
   local metrics="$home/docker/last-run-metrics.json" payload
-  payload=$(python3 - "$metrics" "$rc" "${kind:-unknown}" "${SWARM_BRANCH:-}" "$where" "$PR_URLS" \
+  payload=$(FAIL_REASON="${FAIL_REASON:-}" python3 - "$metrics" "$rc" "${kind:-unknown}" "${SWARM_BRANCH:-}" "$where" "$PR_URLS" \
                       "$(( $(date +%s) - t_start ))" "$(git rev-parse --short HEAD 2>/dev/null || echo -)" <<'PY'
-import json, sys
+import json, os, sys
 path, rc, kind, branch, where, prs, secs, sha = sys.argv[1:9]
 try:
     m = json.load(open(path))
 except (OSError, ValueError):
     m = {}
-note = {"124": "stopped by SWARM_TIMEOUT"}.get(rc, "")
+note = os.environ.get("FAIL_REASON") or {"124": "stopped by SWARM_TIMEOUT"}.get(rc, "")
 print(json.dumps({"event_type": "swarm-report", "client_payload": {
     "kind": kind, "branch": branch, "rc": rc, "note": note, "where": where, "sha": sha,
     "prs": " ".join(prs.split()), "minutes": round(int(secs) / 60, 1),
@@ -129,7 +119,21 @@ PY
   if [ "$code" = 204 ]; then echo "swarm.sh: run report sent (swarm-report dispatch -> 'Swarm run reports' issue)"
   else echo "swarm.sh: run report NOT sent (HTTP $code; needs a GITHUB_TOKEN with Contents write)" >&2; fi
 }
-trap 'notify_run $?' EXIT
+trap 'notify_run $?' EXIT   # set before the preflight checks below, so a misconfigured run reports why it stopped
+
+# Preflight.  fail() records the reason for the run report, then exits 2.
+FAIL_REASON=""
+fail() { FAIL_REASON="$1"; echo "swarm.sh: $1" >&2; exit 2; }
+command -v claude >/dev/null || fail "claude CLI not found - build the image with WITH_CLAUDE=1 (Railway: set the variable, then Redeploy, not Restart)"
+. docker/provider-env.sh
+swarm_resolve_provider || fail "no model credential - set CLAUDE_CODE_OAUTH_TOKEN (or the provider key; see docker/provider-env.sh)"
+
+if [ -n "${GITHUB_TOKEN:-}" ]; then   # lets the swarm push a branch / open a draft PR (gh reads GITHUB_TOKEN itself)
+  git config --global url."https://x-access-token:${GITHUB_TOKEN}@github.com/".insteadOf "https://github.com/"
+  git config --global user.name  "${GIT_AUTHOR_NAME:-${PROJECT}-swarm}"
+  git config --global user.email "${GIT_AUTHOR_EMAIL:-${PROJECT}-swarm@users.noreply.github.com}"
+fi
+
 
 # A checkout mounted into a container is owned by another uid (the CI runner), and git then refuses it as "dubious
 # ownership" - which would look exactly like "no .git" below.  Trust this one directory and carry on.
