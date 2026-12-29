@@ -61,7 +61,12 @@ git clone https://github.com/markrthomas/dv-swarm-kit
 Then in the repo: fill in `.claude/swarm.env`, make the Dockerfile meet `docs/dockerfile.md`, `make swarm-kit-check`,
 `make swarm-dry`, commit on a `swarm/` branch, open a PR.
 
-Changing the kit: edit `kit/`, merge, tag `v0.N.0` and move `v0` (`git tag -f v0 && git push -f origin v0`; repos call
-`swarm-run.yml@v0`), then `sync.sh` each repo and open PRs. `v0` = still settling; `v1` once the rollout is proven.
+Changing the kit:
+1. Edit `kit/` and bump the root `VERSION` file (`X.Y.Z`) in the same PR.
+2. Merge. The `release-tag` workflow creates the `vX.Y.Z` tag on the merge commit. It never moves an existing tag; a merge that leaves `VERSION` alone makes no tag.
+3. Move `v0` by hand (admin, since `protect-release-tags` blocks updates): `git fetch --tags && git tag -f v0 vX.Y.Z^{commit} && git push -f origin v0`. Repos call `swarm-run.yml@v0`.
+4. `sync.sh` each repo (it stamps `git describe`, so pull the new tag first) and open the sync PRs.
+
+`v0` = still settling; `v1` once the rollout is proven.
 
 Credentials: see [`docs/tokens.md`](docs/tokens.md). Nothing secret is ever stored in this repo or in a DV repo.
