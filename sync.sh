@@ -9,7 +9,7 @@
 #   - docker/Dockerfile.railway  created from templates/Dockerfile.railway if missing (never overwritten)
 #   - CLAUDE.md              the <!-- swarm-kit:begin/end --> block replaced (appended if absent)
 #   - Makefile               `include swarm.mk` appended if absent; fails if the Makefile defines a kit target
-#   - .gitignore             $RR_DIR/runs/ and docker/last-run-metrics.json ignored
+#   - .gitignore             $RR_DIR/runs/ and docker/last-run-{metrics.json,stream.jsonl,stderr.log,progress.log} ignored
 #   - .claude/swarm-kit.version  the kit version installed
 #   - KIT_KEEP (in .claude/swarm.env): repo-owned paths the kit never overwrites (e.g. a tuned docker/entrypoint.sh)
 #   - metrics/ (collect.py, dashboard.py, schema.sql, metrics.mk): copied unless METRICS_IMPL=repo (the repo keeps its
@@ -107,7 +107,7 @@ fi
 
 # 5. .gitignore
 gi="$repo/.gitignore"; touch "$gi"
-for p in "/$rr_dir/runs/" "/docker/last-run-metrics.json" "/metrics/_capture/" "/metrics/__pycache__/" "/.railway-import/"; do grep -qxF "$p" "$gi" || echo "$p" >> "$gi"; done
+for p in "/$rr_dir/runs/" "/docker/last-run-metrics.json" "/docker/last-run-stream.jsonl" "/docker/last-run-stderr.log" "/docker/last-run-progress.log" "/metrics/_capture/" "/metrics/__pycache__/" "/.railway-import/"; do grep -qxF "$p" "$gi" || echo "$p" >> "$gi"; done
 mkdir -p "$repo/$rr_dir/board"; [ -e "$repo/$rr_dir/board/.gitkeep" ] || : > "$repo/$rr_dir/board/.gitkeep"
 
 # 6. version stamp
