@@ -39,8 +39,12 @@ function swarmB(name: string, repo: string, cronSchedule?: string) {
               ...(cronSchedule ? { cronSchedule } : {}) },
   });
 }
-// tilelink's swarm nightly at 10:17 UTC (03:17 Denver): ~2-6 min and ~$0.03-0.10 per clean run (Dec 2026).
+// Nightly Swarm B, staggered an hour apart so the runs never overlap (each is ~2-7 min):
+// tilelink 10:17 UTC (03:17 Denver; ~$0.03-0.10 per clean run), axi 11:17, ucie2 12:17
+// (first runs 2026-12-29: axi 5.7 min / $0.66, ucie2 6.3 min / $0.87 - both did stimulus/bootstrap work).
 const NIGHTLY = "17 10 * * *";
+const NIGHTLY_AXI = "17 11 * * *";
+const NIGHTLY_UCIE2 = "17 12 * * *";
 
 export default defineRailway(() => {
   const services = [
@@ -54,8 +58,8 @@ export default defineRailway(() => {
     // Swarm B services: one random-regression swarm session per deploy (docker/rr-swarm-task.md), on Redeploy,
     // on a change to the task file, or on the cron schedule.  Each reports to its repo's "Swarm run reports" issue.
     swarmB("tilelink-swarm-b", "tilelink-to-AXI4-bridge", NIGHTLY),
-    swarmB("axi-swarm-b", "axi-on-ucie-to-mem"),           // public repo; random tier present
-    swarmB("ucie2-swarm-b", "ucie2-pipe7-bridge"),         // public repo; RR_STATUS=bootstrap: the first run builds the tier
+    swarmB("axi-swarm-b", "axi-on-ucie-to-mem", NIGHTLY_AXI),         // public repo; random tier present
+    swarmB("ucie2-swarm-b", "ucie2-pipe7-bridge", NIGHTLY_UCIE2),     // public repo; random tier present since #90 (set RR_STATUS=present)
   ];
 
   return project("GitHub-Container-Runs", {
