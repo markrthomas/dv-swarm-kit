@@ -29,7 +29,7 @@ Loop until the budget in your brief is spent or two consecutive batches are clea
 
 Tracking: `make board` / `python3 tools/swarm/board.py show --brief --active` after each dispatch and each poll (one line per
 live worker); `python3 tools/swarm/board.py assign` new work; act on STALE / blocked / NO_REPORT. Every worker brief must contain:
-toolchain step (`bash docker/cloud-toolchain.sh` in bare containers), board commands, owned files, branch name, and the
+toolchain step (try `make rr-build` first; run `bash docker/cloud-toolchain.sh` only if it fails because a tool is missing or too old - the swarm image already has the repo's toolchain, and that script builds Verilator from source), board commands, owned files, branch name, and the
 output format "verdict + evidence + next step, no log dumps". Cloud workers cannot be messaged: restart with a corrected brief instead.
 
 Every worker brief also names the worker's **board name** (e.g. `rr-runner-b2`, `rr-debugger-c0`): the worker pushes its board

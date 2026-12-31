@@ -18,7 +18,18 @@ if ! command -v verilator >/dev/null || ! verilator --version | grep -q ' 5\.0[3
       python3 zlib1g-dev liblz4-dev
   rm -rf "$HOME/src/verilator"; mkdir -p "$HOME/src"
   git clone --depth 1 -b v5.050 https://github.com/verilator/verilator "$HOME/src/verilator"
-  (cd "$HOME/src/verilator" && autoconf && ./configure --prefix="$PREFIX" && make -j"$(nproc)" && make install)
+  # Jobs capped by memory, not cores: a cloud container can report 48 cores with a few GB of RAM, and -j$(nproc)
+  # got cc1plus OOM-killed (tilelink Swarm B, 2026-12-31).  ~1.5 GB per Verilator compile job; VL_BUILD_JOBS overrides.
+  jobs="${VL_BUILD_JOBS:-}"
+  if [ -z "$jobs" ]; then
+    mem_kb=$(awk '/MemAvailable/ {print $2}' /proc/meminfo 2>/dev/null || echo 0)
+    lim=$(cat /sys/fs/cgroup/memory.max 2>/dev/null || echo max)
+    [ "$lim" != max ] && [ "$lim" -gt 0 ] 2>/dev/null && [ $((lim / 1024)) -lt "$mem_kb" ] && mem_kb=$((lim / 1024))
+    jobs=$(( mem_kb / 1536000 )); [ "$jobs" -ge 1 ] || jobs=1
+    [ "$jobs" -le "$(nproc)" ] || jobs=$(nproc)
+  fi
+  echo "cloud-toolchain.sh: building Verilator 5.050 with -j$jobs"
+  (cd "$HOME/src/verilator" && autoconf && ./configure --prefix="$PREFIX" && make -j"$jobs" && make install)
 fi
 unset VERILATOR_ROOT   # breaks the UVM flow; never set it
 iverilog -V 2>&1 | head -1
