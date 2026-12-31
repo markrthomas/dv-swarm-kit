@@ -355,14 +355,21 @@ open_unmerged_worker_prs() {
   [ "${SWARM_OPEN_PR:-1}" != 0 ] && [ -n "${GITHUB_TOKEN:-}" ] && command -v gh >/dev/null || return 0
   local base b url bf other board="${RR_DIR:-dv/random}/board/"
   base="$(gh repo view ${GH_REPO:+"$GH_REPO"} --json defaultBranchRef -q .defaultBranchRef.name 2>/dev/null || echo main)"
-  git fetch -q origin "$base" "$SWARM_BRANCH" 2>/dev/null || true
+  # Explicit refspecs: the swarm's clone is `--depth 50 --branch <ref>` (single-branch), so a plain fetch never
+  # creates origin/$SWARM_BRANCH and the comparison fell back to the base - every worker branch looked unmerged
+  # (axi 2026-12-31: a draft PR for a branch identical to the run branch).
+  git fetch -q origin "+refs/heads/$base:refs/remotes/origin/$base" \
+                      "+refs/heads/$SWARM_BRANCH:refs/remotes/origin/$SWARM_BRANCH" 2>/dev/null || true
   for b in $(git ls-remote --heads origin 'refs/heads/swarm/*' 2>/dev/null | awk '{print $2}'); do
     printf '%s\n' "$swarm_before" | grep -qxF "$b" && continue
     b="${b#refs/heads/}"
     case "$b" in "$SWARM_BRANCH"|*-dutfix-*) continue ;; esac
     git fetch -q origin "$b" 2>/dev/null || continue
     # commits the run branch (or, if it was never pushed, the base) does not already contain
-    local into="origin/$SWARM_BRANCH"; git rev-parse -q --verify "$into" >/dev/null || into="origin/$base"
+    # the run branch: local ref (we are on it), else its remote-tracking ref, else - never pushed - the base
+    local into="refs/heads/$SWARM_BRANCH"
+    git rev-parse -q --verify "$into" >/dev/null || into="origin/$SWARM_BRANCH"
+    git rev-parse -q --verify "$into" >/dev/null || into="origin/$base"
     [ -n "$(git rev-list "$into..FETCH_HEAD" 2>/dev/null | head -1)" ] || continue
     other="$(git diff --name-only "origin/$base...FETCH_HEAD" 2>/dev/null | grep -v "^${board}" || true)"
     [ -n "$other" ] || continue
